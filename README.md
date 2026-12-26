@@ -55,3 +55,7 @@ pnpm desktop:release
    - Turo Docs checks GitHub Releases automatically on startup (or manually in **Settings → Remote Updates**).
    - Shows a compact top update banner with live download progress bar + SHA-256 verification.
    - Clicking **Install & Restart** extracts the `.zip` with `ditto`, clears `com.apple.quarantine`, atomically swaps the `.app` bundle, and relaunches — preserving all local SQLite data and scanned receipts in `~/Library/Application Support/turo-docs-desktop/`.
+
+## Agent & Backward Compatibility Guidelines
+
+All coding agents and contributors must follow the backward-compatibility and safe-release rules documented in [`AGENTS.md`](./AGENTS.md) (mirrored in [`CLAUDE.md`](./CLAUDE.md)).
