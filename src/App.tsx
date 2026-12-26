@@ -6,6 +6,7 @@ import {
   Globe,
   LayoutDashboard,
   Loader2,
+  MessageSquarePlus,
   QrCode,
   Receipt as ReceiptIcon,
   RefreshCw,
@@ -17,6 +18,7 @@ import {
 import type { Car, DashboardStats, Receipt, Toll, Trip, UpdateStatus } from '@shared/types';
 import { ScanModal } from './components/ScanModal';
 import { ReceiptReviewModal } from './components/ReceiptReviewModal';
+import { FeedbackModal } from './components/FeedbackModal';
 import { DashboardPage } from './pages/DashboardPage';
 import { ReceiptsPage } from './pages/ReceiptsPage';
 import { TollsPage } from './pages/TollsPage';
@@ -46,6 +48,7 @@ export default function App() {
   const [trips, setTrips] = useState<Trip[]>([]);
 
   const [scanOpen, setScanOpen] = useState(false);
+  const [feedbackOpen, setFeedbackOpen] = useState(false);
   const [incomingScans, setIncomingScans] = useState<Receipt[]>([]);
   const [activeReceipt, setActiveReceipt] = useState<Receipt | null>(null);
   const [autoRunLLM, setAutoRunLLM] = useState(false);
@@ -82,12 +85,19 @@ export default function App() {
   }, [refreshAll]);
 
   useEffect(() => {
-    return window.turoDocs.onUpdateStatus((next) => {
+    const unsubUpdate = window.turoDocs.onUpdateStatus((next) => {
       setUpdateStatus(next);
       if (next.status === 'available' || next.status === 'downloaded') {
         setBannerDismissed(false);
       }
     });
+    const unsubFeedback = window.turoDocs.onOpenFeedback(() => {
+      setFeedbackOpen(true);
+    });
+    return () => {
+      unsubUpdate();
+      unsubFeedback();
+    };
   }, []);
 
   useEffect(() => {
@@ -242,6 +252,13 @@ export default function App() {
               {stats?.carCount ?? 0} / {stats?.tripCount ?? 0}
             </span>
           </div>
+          <button
+            onClick={() => setFeedbackOpen(true)}
+            className="mt-1.5 flex w-full items-center justify-center gap-1.5 rounded border border-slate-200 bg-white px-2 py-1 text-[11px] font-medium text-slate-600 hover:bg-slate-50 hover:text-slate-900"
+          >
+            <MessageSquarePlus className="h-3 w-3 text-slate-400" />
+            Report Bug / Idea
+          </button>
           {updateStatus && (
             <div className="mt-1 flex items-center justify-between border-t border-slate-200/80 pt-1 text-[10.5px] text-slate-400">
               <span>v{updateStatus.currentVersion}</span>
@@ -444,6 +461,13 @@ export default function App() {
           void refreshAll();
           if (msg) notify(msg);
         }}
+      />
+
+      {/* Bug Report / Feature Request Modal */}
+      <FeedbackModal
+        open={feedbackOpen}
+        onClose={() => setFeedbackOpen(false)}
+        onNotify={notify}
       />
 
       {/* Crisp Light Business Toast */}

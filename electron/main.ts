@@ -1,10 +1,11 @@
-import { app, BrowserWindow, dialog, ipcMain, nativeImage, session, shell } from 'electron';
+import { app, BrowserWindow, dialog, ipcMain, Menu, nativeImage, session, shell } from 'electron';
 import { appendFileSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { basename, join, resolve } from 'node:path';
 import type {
   AppSettings,
   CarInput,
   ExtractedReceiptPayload,
+  FeedbackSubmission,
   ReceiptStatus,
   Toll,
   TollFilter,
@@ -51,6 +52,13 @@ import {
 import { processReceiptWithLLM } from './llm/extractor';
 import { dataUrlToBuffer, LocalScanServer } from './scan-server/index';
 import { readBakedUpdateRepo, RemoteUpdater } from './services/updater';
+import {
+  buildGitHubIssueUrl,
+  collectDiagnostics,
+  formatFeedbackMarkdown,
+} from './services/feedback';
+
+app.setName('Turo Docs');
 
 let mainWindow: BrowserWindow | null = null;
 const scanServer = new LocalScanServer();
@@ -397,6 +405,115 @@ function registerIpcHandlers(): void {
   ipcMain.handle('updates:download', () => updater!.downloadUpdate());
   ipcMain.handle('updates:install', () => updater!.installUpdate());
   ipcMain.handle('updates:open-release', () => updater!.openReleasePage());
+
+  // Bug Report & Feature Request
+  const getDiag = () =>
+    collectDiagnostics({
+      appVersion: app.getVersion(),
+      isPackaged: app.isPackaged,
+      dataDir: resolveDataDir(),
+    });
+  ipcMain.handle('feedback:diagnostics', () => getDiag());
+  ipcMain.handle('feedback:format-report', (_e, submission: FeedbackSubmission) =>
+    formatFeedbackMarkdown(submission, getDiag())
+  );
+  ipcMain.handle('feedback:open-issue', async (_e, submission: FeedbackSubmission) => {
+    const url = buildGitHubIssueUrl(submission, getDiag());
+    await shell.openExternal(url);
+    return { url };
+  });
+}
+
+function installApplicationMenu(): void {
+  const isMac = process.platform === 'darwin';
+  const template: Electron.MenuItemConstructorOptions[] = [
+    ...(isMac
+      ? [
+          {
+            label: 'Turo Docs',
+            submenu: [
+              { role: 'about' as const, label: 'About Turo Docs' },
+              {
+                label: 'Check for Updates...',
+                click: () => {
+                  void updater?.checkForUpdates();
+                },
+              },
+              {
+                label: 'Report Bug / Request Feature...',
+                click: () => {
+                  if (mainWindow && !mainWindow.isDestroyed()) {
+                    mainWindow.webContents.send('app:open-feedback');
+                  }
+                },
+              },
+              { type: 'separator' as const },
+              { role: 'services' as const },
+              { type: 'separator' as const },
+              { role: 'hide' as const, label: 'Hide Turo Docs' },
+              { role: 'hideOthers' as const },
+              { role: 'unhide' as const },
+              { type: 'separator' as const },
+              { role: 'quit' as const, label: 'Quit Turo Docs' },
+            ],
+          },
+        ]
+      : []),
+    {
+      label: 'Edit',
+      submenu: [
+        { role: 'undo' },
+        { role: 'redo' },
+        { type: 'separator' },
+        { role: 'cut' },
+        { role: 'copy' },
+        { role: 'paste' },
+        { role: 'selectAll' },
+      ],
+    },
+    {
+      label: 'View',
+      submenu: [
+        { role: 'reload' },
+        { role: 'forceReload' },
+        { role: 'toggleDevTools' },
+        { type: 'separator' },
+        { role: 'resetZoom' },
+        { role: 'zoomIn' },
+        { role: 'zoomOut' },
+        { type: 'separator' },
+        { role: 'togglefullscreen' },
+      ],
+    },
+    {
+      label: 'Window',
+      submenu: [
+        { role: 'minimize' },
+        { role: 'zoom' },
+        ...(isMac ? [{ role: 'front' as const }] : [{ role: 'close' as const }]),
+      ],
+    },
+    {
+      label: 'Help',
+      submenu: [
+        {
+          label: 'Report Bug / Request Feature...',
+          click: () => {
+            if (mainWindow && !mainWindow.isDestroyed()) {
+              mainWindow.webContents.send('app:open-feedback');
+            }
+          },
+        },
+        {
+          label: 'Check for Updates...',
+          click: () => {
+            void updater?.checkForUpdates();
+          },
+        },
+      ],
+    },
+  ];
+  Menu.setApplicationMenu(Menu.buildFromTemplate(template));
 }
 
 app.whenReady().then(async () => {
@@ -445,6 +562,7 @@ app.whenReady().then(async () => {
     }
   });
 
+  installApplicationMenu();
   registerIpcHandlers();
   await createWindow();
 

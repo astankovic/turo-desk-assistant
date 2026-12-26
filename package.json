@@ -1,6 +1,6 @@
 {
   "name": "turo-docs-desktop",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "author": "Andrija Stankovic",
   "description": "MacBook desktop app for Turo toll documentation, mobile QR receipt scanning with auto-crop, and LLM vision extraction",
   "private": true,

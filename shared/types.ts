@@ -101,6 +101,34 @@ export interface UpdateAssetInfo {
   kind: 'zip' | 'dmg';
 }
 
+export type FeedbackKind = 'bug' | 'feature';
+
+export interface DiagnosticsSummary {
+  appVersion: string;
+  electronVersion: string;
+  osPlatform: string;
+  osRelease: string;
+  arch: string;
+  isPackaged: boolean;
+  llmProvider: string;
+  llmModel: string;
+  counts: {
+    receipts: number;
+    tolls: number;
+    cars: number;
+    trips: number;
+  };
+  recentLogs: string;
+}
+
+export interface FeedbackSubmission {
+  kind: FeedbackKind;
+  title: string;
+  description: string;
+  steps?: string;
+  includeDiagnostics: boolean;
+}
+
 export interface UpdateStatus {
   status: UpdateStateStatus;
   currentVersion: string;
@@ -448,4 +476,10 @@ export interface TuroDocsAPI {
   installUpdate: () => Promise<{ ok: boolean; mode: 'in_place' | 'opened_dmg' | 'revealed'; message: string }>;
   openReleasePage: () => Promise<void>;
   onUpdateStatus: (callback: (status: UpdateStatus) => void) => () => void;
+
+  // Bug Report & Feature Request
+  getDiagnostics: () => Promise<DiagnosticsSummary>;
+  openFeedbackIssue: (submission: FeedbackSubmission) => Promise<{ url: string }>;
+  formatFeedbackReport: (submission: FeedbackSubmission) => Promise<string>;
+  onOpenFeedback: (callback: () => void) => () => void;
 }

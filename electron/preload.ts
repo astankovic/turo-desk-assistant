@@ -1,5 +1,5 @@
 import { contextBridge, ipcRenderer } from 'electron';
-import type { Receipt, TuroDocsAPI, UpdateStatus } from '../shared/types';
+import type { FeedbackSubmission, Receipt, TuroDocsAPI, UpdateStatus } from '../shared/types';
 
 const api: TuroDocsAPI = {
   // Dashboard
@@ -84,6 +84,20 @@ const api: TuroDocsAPI = {
     ipcRenderer.on('updates:status-changed', handler);
     return () => {
       ipcRenderer.removeListener('updates:status-changed', handler);
+    };
+  },
+
+  // Bug Report & Feature Request
+  getDiagnostics: () => ipcRenderer.invoke('feedback:diagnostics'),
+  openFeedbackIssue: (submission: FeedbackSubmission) =>
+    ipcRenderer.invoke('feedback:open-issue', submission),
+  formatFeedbackReport: (submission: FeedbackSubmission) =>
+    ipcRenderer.invoke('feedback:format-report', submission),
+  onOpenFeedback: (callback: () => void) => {
+    const handler = () => callback();
+    ipcRenderer.on('app:open-feedback', handler);
+    return () => {
+      ipcRenderer.removeListener('app:open-feedback', handler);
     };
   },
 };

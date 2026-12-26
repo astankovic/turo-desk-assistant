@@ -6,6 +6,7 @@ import {
   selectBestMacAsset,
   type GitHubReleaseAsset,
 } from './updater';
+import { formatFeedbackMarkdown, sanitizeLogText } from './feedback';
 
 describe('RemoteUpdater helpers', () => {
   it('compares semver strings accurately', () => {
@@ -66,5 +67,39 @@ describe('RemoteUpdater helpers', () => {
       resolveCurrentAppBundlePath('/Applications/Turo Docs.app/Contents/MacOS/Turo Docs')
     ).toBe('/Applications/Turo Docs.app');
     expect(resolveCurrentAppBundlePath('/usr/local/bin/node')).toBeNull();
+  });
+
+  it('redacts API keys, tokens, and home usernames from diagnostic logs', () => {
+    const raw =
+      'Error at /Users/andrija/dev with Bearer abc.def.ghi and sk-or-v1-1234567890abcdef and gho_secretToken1234567890';
+    const clean = sanitizeLogText(raw);
+    expect(clean).not.toContain('andrija');
+    expect(clean).not.toContain('sk-or-v1-');
+    expect(clean).not.toContain('gho_secret');
+    expect(clean).toContain('/Users/[USER]');
+    expect(clean).toContain('[REDACTED_KEY]');
+
+    const md = formatFeedbackMarkdown(
+      {
+        kind: 'bug',
+        title: 'Test bug',
+        description: 'Something broke',
+        includeDiagnostics: true,
+      },
+      {
+        appVersion: '1.0.2',
+        electronVersion: '32.3.3',
+        osPlatform: 'darwin',
+        osRelease: '24.6.0',
+        arch: 'arm64',
+        isPackaged: true,
+        llmProvider: 'openrouter',
+        llmModel: 'google/gemini-2.5-flash',
+        counts: { receipts: 3, tolls: 42, cars: 5, trips: 12 },
+        recentLogs: '',
+      }
+    );
+    expect(md).toContain('v1.0.2');
+    expect(md).toContain('Something broke');
   });
 });
