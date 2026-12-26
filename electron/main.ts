@@ -1,5 +1,5 @@
-import { app, BrowserWindow, dialog, ipcMain, session, shell } from 'electron';
-import { appendFileSync, readFileSync, writeFileSync } from 'node:fs';
+import { app, BrowserWindow, dialog, ipcMain, nativeImage, session, shell } from 'electron';
+import { appendFileSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { basename, join, resolve } from 'node:path';
 import type {
   AppSettings,
@@ -84,12 +84,19 @@ process.on('unhandledRejection', (reason) => {
 });
 
 async function createWindow(): Promise<void> {
+  const iconPath = join(__dirname, 'icon.png');
+  const appIcon = existsSync(iconPath) ? nativeImage.createFromPath(iconPath) : undefined;
+  if (process.platform === 'darwin' && app.dock && appIcon && !appIcon.isEmpty()) {
+    app.dock.setIcon(appIcon);
+  }
+
   mainWindow = new BrowserWindow({
     width: 1380,
     height: 880,
     minWidth: 1060,
     minHeight: 680,
     title: 'Turo Docs',
+    icon: appIcon,
     backgroundColor: '#F5F6F8',
     titleBarStyle: process.platform === 'darwin' ? 'hiddenInset' : 'default',
     trafficLightPosition: { x: 14, y: 12 },

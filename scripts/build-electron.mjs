@@ -42,4 +42,11 @@ if (existsSync(wasmSource)) {
   console.warn('Warning: sql-wasm.wasm not found at', wasmSource);
 }
 
+// Copy app icon for dev Dock / window icon
+const iconSource = resolve(rootDir, 'build/icon.png');
+const iconTarget = resolve(outDir, 'icon.png');
+if (existsSync(iconSource)) {
+  copyFileSync(iconSource, iconTarget);
+}
+
 console.log('Electron build complete.');
